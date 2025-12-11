@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Phone Carousel — Mobile-first</title>
+  <style>
+    /* =========================
+       CONFIG COLORS (change here)
+       =========================
+       Primary page background: --bg
+       Card background: --card
+       Accent (buttons): --accent
+       Lighter accent: --accent-light
+       Text: --text
+    */
+    :root{
+      --bg: #FFF1F6;           /* page background */
+      --card: #ffffff;         /* card background */
+      --accent: #E60073;       /* main accent / buttons */
+      --accent-light: #FFB6D5; /* lighter accent */
+      --text: #333333;         /* main text color */
+      --shadow: 0 6px 20px rgba(0,0,0,0.08);
+      --selected-scale: 1.15;
+      --card-radius: 14px;
+      --transition-fast: 220ms cubic-bezier(.2,.9,.3,1);
+    }
+
+    /* Basic reset & mobile-first layout */
+    * {box-sizing: border-box; -webkit-tap-highlight-color: transparent;}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background:var(--bg);
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      display:flex;
+      align-items:flex-start;
+      justify-content:center;
+      padding:16px;
+    }
+
+    /* App container */
+    .app {
+      width:100%;
+      max-width:920px;
+      margin:0 auto;
+    }
+
+    header {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:14px;
+    }
+    header h1{
+      font-size:18px;
+      margin:0;
+      line-height:1;
+    }
+    .sub {
+      font-size:13px;
+      color:rgba(51,51,51,0.8);
+    }
+
+    /* Carousel area */
+    .carousel-wrap {
+      position:relative;
+      width:100%;
+      overflow:hidden;
+      padding:20px 8px;
+      background:linear-gradient(180deg, rgba(255,255,255,0.6), transparent);
+      border-radius:calc(var(--card-radius) + 2px);
+      box-shadow: var(--shadow);
+      background-color:var(--card);
+      margin-bottom:18px;
+    }
+
+    /* viewport area for translate */
+    .carousel-viewport {
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      height:220px;
+      touch-action: pan-y;
+      will-change: transform;
+    }
+
+    /* each card */
+    .card {
+      flex: 0 0 58%;
+      max-width:58%;
+      min-width:220px;
+      margin:0 8px;
+      background:var(--card);
+      border-radius:12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+      transform-origin:center center;
+      transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:12px;
+      cursor:pointer;
+      outline: none;
+      user-select:none;
+    }
+
+    /* card when not selected: slightly smaller */
+    .card:not(.selected){
+      transform: scale(0.95);
+      opacity:0.9;
+    }
+
+    /* selected card style */
+    .card.selected{
+      transform: scale(var(--selected-scale));
+      box-shadow: 0 12px 30px rgba(0,0,0,0.12);
+    }
+
+    /* phone image placeholder */
+    .phone {
+      width:100%;
+      height:160px;
+      border-radius:10px;
+      background: linear-gradient(180deg,var(--accent-light), #fff);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      overflow:hidden;
+      position:relative;
+    }
+
+    .phone img{
+      width:60%;
+      height:auto;
+      max-height:150px;
+      object-fit:contain;
+      display:block;
+      filter: drop-shadow(0 6px 18px rgba(230,0,115,0.08));
+      transition: transform var(--transition-fast);
+      transform-origin:center;
+    }
+
+    /* left/right arrows */
+    .arrow {
+      position:absolute;
+      top:50%;
+      transform:translateY(-50%);
+      width:44px;
+      height:44px;
+      border-radius:10px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:var(--card);
+      box-shadow: var(--shadow);
+      border:1px solid rgba(0,0,0,0.03);
+      cursor:pointer;
+      z-index:5;
+    }
+    .arrow:active{transform:translateY(-50%) scale(.98)}
+    .arrow[aria-disabled="true"]{opacity:.35;pointer-events:none}
+
+    .arrow-left{left:8px}
+    .arrow-right{right:8px}
+
+    .arrow svg{width:18px;height:18px;display:block;fill:none;stroke:var(--accent);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+
+    /* Controls area */
+    .controls {
+      margin-top:14px;
+      display:flex;
+      gap:12px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+
+    .slider-wrap{
+      flex:1 1 100%;
+      display:flex;
+      align-items:center;
+      gap:12px;
+    }
+
+    input[type="range"]{
+      -webkit-appearance: none;
+      appearance: none;
+      width:100%;
+      height:36px;
+      background:transparent;
+      cursor:pointer;
+    }
+    /* range thumb styles - keep lightweight */
+    input[type=range]::-webkit-slider-runnable-track{
+      height:8px;
+      background: linear-gradient(90deg, var(--accent) 0%, var(--accent-light) 100%);
+      border-radius:99px;
+    }
+    input[type=range]::-webkit-slider-thumb{
+      -webkit-appearance:none;
+      width:24px;height:24px;border-radius:50%;
+      background:var(--card);box-shadow:0 6px 14px rgba(0,0,0,0.12);
+      border:3px solid var(--accent);
+      margin-top:-8px;
+    }
+    input[type=range]:focus{outline: none}
+
+    .qty-label{
+      min-width:48px;
+      text-align:center;
+      font-weight:600;
+      background:linear-gradient(180deg,var(--card),#fff);
+      padding:8px 10px;
+      border-radius:10px;
+      box-shadow:var(--shadow);
+      color:var(--accent);
+    }
+
+    /* Super button */
+    .super-row{
+      display:flex;
+      gap:10px;
+      align-items:center;
+    }
+
+    button.btn{
+      background:var(--accent);
+      color:#fff;
+      border:0;
+      padding:10px 14px;
+      border-radius:12px;
+      font-weight:700;
+      letter-spacing:0.2px;
+      box-shadow: 0 8px 20px rgba(230,0,115,0.12);
+      cursor:pointer;
+      transition: transform 150ms ease, opacity 150ms ease;
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+    }
+    button.btn:active{transform:scale(.98)}
+    button.btn[disabled]{opacity:.6;cursor:default;pointer-events:none}
+
+    /* small note area */
+    .note{
+      font-size:13px;
+      color:rgba(51,51,51,0.75);
+      margin-top:10px;
+    }
+
+    /* Bows / ribbon parts (initially hidden) */
+    .ribbon {
+      position:absolute;
+      top:10%;
+      width:28%;
+      height:80%;
+      pointer-events:none;
+      transform-origin:center;
+      opacity:0;
+      transition:opacity 120ms ease;
+    }
+    .ribbon-left{ left:2% }
+    .ribbon-right{ right:2% }
+
+    .ribbon .wrap{
+      position:absolute;
+      inset:0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .ribbon .bow{
+      width:60%;
+      height:20%;
+      border-radius:10px;
+      background:linear-gradient(90deg,var(--accent),var(--accent-light));
+      box-shadow:0 6px 18px rgba(230,0,115,0.08);
+      transform-origin:center;
+      will-change: transform, opacity;
+    }
+
+    /* Bow animation - small shake / "bow/ribbon" effect */
+    @keyframes bowShake {
+      0%{ transform: rotate(0deg) translateX(0); }
+      12%{ transform: rotate(-8deg) translateX(-2px); }
+      24%{ transform: rotate(8deg) translateX(2px); }
+      36%{ transform: rotate(-6deg) translateX(-1px); }
+      48%{ transform: rotate(6deg) translateX(1px); }
+      60%{ transform: rotate(-3deg) translateX(-0.5px); }
+      72%{ transform: rotate(3deg) translateX(0.5px); }
+      100%{ transform: rotate(0deg) translateX(0); }
+    }
+
+    /* Lightning overlay (positioned over whole viewport) */
+    .lightning-overlay{
+      position:fixed;
+      inset:0;
+      pointer-events:none;
+      z-index:9999;
+      overflow:visible;
+    }
+
+    /* lightning bolt animation using CSS */
+    .bolt {
+      position:absolute;
+      top:0;
+      left:0;
+      width:100%;
+      height:100%;
+      transform-origin: center;
+      opacity:0;
+      will-change: transform, opacity, filter;
+    }
+
+    @keyframes boltFlash {
+      0%{ opacity:0; transform: translateY(-6vh) scale(0.95) }
+      10%{ opacity:1; transform: translateY(0vh) scale(1) }
+      40%{ opacity:1; transform: translateY(6vh) scale(1.02) }
+      100%{ opacity:0; transform: translateY(12vh) scale(1.04) }
+    }
+
+    /* small layout tweaks for larger screens */
+    @media (min-width:720px){
+      .carousel-viewport{height:300px}
+      .card{flex-basis:34%; max-width:34%;}
+      .phone{height:220px}
+    }
+
+    /* focus-visible for keyboard */
+    .card:focus-visible{
+      outline:3px solid rgba(230,0,115,0.12);
+    }
+
+    /* visually-hidden helper */
+    .sr-only{
+      position:absolute;
+      left:-9999px;
+      top:auto;
+      width:1px;height:1px;overflow:hidden;
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header>
+      <div>
+        <h1>Phone Selector</h1>
+        <div class="sub">Swipe or use arrows • Tap to pick</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:12px;color:rgba(51,51,51,0.6)">Quantity</div>
+        <div style="font-weight:700;color:var(--accent)">for pack selection</div>
+      </div>
+    </header>
+
+    <section class="carousel-wrap" aria-label="Phone carousel">
+      <button class="arrow arrow-left" id="arrowLeft" aria-label="Previous" aria-disabled="false">
+        <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+
+      <div class="carousel-viewport" id="viewport" tabindex="0" role="listbox" aria-label="Phones">
+        <!-- Cards will be in DOM; keep limited for performance -->
+        <div class="card" role="option" tabindex="0" data-index="0" aria-selected="false">
+          <div class="phone">
+            <!-- Placeholder image (lazy-loading) -->
+            <img src="assets/phone1.png" alt="Phone 1" loading="lazy">
+          </div>
+        </div>
+
+        <div class="card" role="option" tabindex="0" data-index="1" aria-selected="false">
+          <div class="phone">
+            <img src="assets/phone2.png" alt="Phone 2" loading="lazy">
+          </div>
+        </div>
+
+        <div class="card" role="option" tabindex="0" data-index="2" aria-selected="false">
+          <div class="phone">
+            <img src="assets/phone3.png" alt="Phone 3" loading="lazy">
+          </div>
+        </div>
+
+      </div>
+
+      <button class="arrow arrow-right" id="arrowRight" aria-label="Next" aria-disabled="false">
+        <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+
+      <!-- Bow / ribbon elements (hidden until triggered) -->
+      <div class="ribbon ribbon-left" id="ribbonLeft" aria-hidden="true">
+        <div class="wrap"><div class="bow" id="bowLeft" aria-hidden="true"></div></div>
+      </div>
+      <div class="ribbon ribbon-right" id="ribbonRight" aria-hidden="true">
+        <div class="wrap"><div class="bow" id="bowRight" aria-hidden="true"></div></div>
+      </div>
+    </section>
+
+    <section class="controls" aria-hidden="false">
+      <div class="slider-wrap" style="flex:1;">
+        <input id="qty" type="range" min="6" max="24" step="1" value="12" aria-label="Quantity slider">
+        <div class="qty-label" id="qtyLabel" aria-live="polite">12</div>
+      </div>
+
+      <div class="super-row">
+        <button class="btn" id="superBtn" aria-pressed="false">⚡ Super</button>
+      </div>
+    </section>
+
+    <div class="note">
+      Tap a phone to trigger a playful ribbon animation. Use keyboard (Tab + Enter/Space) for accessibility.
+    </div>
+  </div>
+
+  <!-- Lightning overlay container -->
+  <div class="lightning-overlay" id="lightOverlay" aria-hidden="true"></div>
+
+  <script>
+    /* =========================
+       JS: carousel, interactions, animations
+       ========================= */
+
+    // ======= CONFIG: changeable settings =======
+    const CONFIG = {
+      bowDuration: 1700,          // ms — how long bow/ribbon animation lasts
+      bowEasing: 'ease-out',
+      superAnimationDuration: 1000, // ms lightning whole sequence (0.8-1.2s recommended)
+      superDebounceMs: 500,       // 500ms debounce required by spec
+      sliderMin: 6,
+      sliderMax: 24,
+      sliderStep: 1
+    };
+    // ======= end CONFIG =======
+
+    // DOM refs
+    const viewport = document.getElementById('viewport');
+    const cards = Array.from(viewport.querySelectorAll('.card'));
+    const arrowLeft = document.getElementById('arrowLeft');
+    const arrowRight = document.getElementById('arrowRight');
+    const ribbonLeft = document.getElementById('ribbonLeft');
+    const ribbonRight = document.getElementById('ribbonRight');
+    const bowLeft = document.getElementById('bowLeft');
+    const bowRight = document.getElementById('bowRight');
+    const qty = document.getElementById('qty');
+    const qtyLabel = document.getElementById('qtyLabel');
+    const superBtn = document.getElementById('superBtn');
+    const lightOverlay = document.getElementById('lightOverlay');
+
+    // internal state
+    let currentIndex = 1; // start centered on second card if available
+    if (cards.length === 1) currentIndex = 0;
+    if (currentIndex >= cards.length) currentIndex = cards.length - 1;
+
+    // accessibility: set ARIA states
+    function updateAriaSelected(){
+      cards.forEach((c,i)=>{
+        c.setAttribute('aria-selected', i === currentIndex ? 'true' : 'false');
+        if(i === currentIndex){
+          c.classList.add('selected');
+        } else {
+          c.classList.remove('selected');
+        }
+      });
+    }
+
+    // position carousel by translating viewport children — keep simple: center currentIndex
+    function layoutCarousel(animate = true){
+      // compute translateX so that selected card is centered in viewport
+      const vpWidth = viewport.clientWidth;
+      const selected = cards[currentIndex];
+      if(!selected) return;
+      const selectedRect = selected.getBoundingClientRect();
+      const vpRect = viewport.getBoundingClientRect();
+      // compute center offset: selected center relative to viewport left
+      const selectedCenter = selected.offsetLeft + selected.offsetWidth / 2;
+      const targetX = vpWidth / 2 - selectedCenter;
+      const duration = animate ? 300 : 0;
+      viewport.style.transition = animate ? `transform ${duration}ms cubic-bezier(.2,.9,.3,1)` : 'none';
+      viewport.style.transform = `translateX(${targetX}px)`;
+      updateAriaSelected();
+      // update arrow states
+      arrowLeft.setAttribute('aria-disabled', currentIndex <= 0 ? 'true' : 'false');
+      arrowRight.setAttribute('aria-disabled', currentIndex >= cards.length - 1 ? 'true' : 'false');
+    }
+
+    // init layout after fonts/images sizes available
+    window.addEventListener('load', ()=> layoutCarousel(false));
+    window.addEventListener('resize', ()=> layoutCarousel(false));
+
+    // arrow click handlers
+    arrowLeft.addEventListener('click', ()=> {
+      if(currentIndex > 0){ currentIndex--; layoutCarousel(); }
+    });
+    arrowRight.addEventListener('click', ()=> {
+      if(currentIndex < cards.length - 1){ currentIndex++; layoutCarousel(); }
+    });
+
+    // card tap/click & keyboard accessibility
+    cards.forEach((card, idx) => {
+      // click / tap
+      card.addEventListener('click', (e) => {
+        // if tapped and not selected -> make selected, otherwise trigger bow animation
+        if(currentIndex !== idx){
+          currentIndex = idx;
+          layoutCarousel();
+        } else {
+          triggerBow();
+        }
+      });
+
+      // keyboard: Enter or Space selects/triggers
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' '){
+          e.preventDefault();
+          if(currentIndex !== idx){
+            currentIndex = idx;
+            layoutCarousel();
+          } else {
+            triggerBow();
+          }
+        }
+        // left/right arrow navigation
+        if (e.key === 'ArrowLeft' && idx > 0){
+          currentIndex = idx - 1; layoutCarousel();
+          const next = cards[currentIndex]; next && next.focus();
+        }
+        if (e.key === 'ArrowRight' && idx < cards.length - 1){
+          currentIndex = idx + 1; layoutCarousel();
+          const next = cards[currentIndex]; next && next.focus();
+        }
+      });
+    });
+
+    // ===== touch swipe handling for viewport =====
+    let touchStartX = 0;
+    let touchStartTime = 0;
+    const SWIPE_THRESHOLD = 40; // px
+
+    viewport.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      touchStartX = t.clientX;
+      touchStartTime = Date.now();
+      viewport.style.transition = 'none';
+    }, {passive:true});
+
+    viewport.addEventListener('touchmove', (e) => {
+      if(!e.touches || e.touches.length===0) return;
+      const t = e.touches[0];
+      const deltaX = t.clientX - touchStartX;
+      // update transform by delta only (translate from last layout)
+      const currentTransform = viewport.style.transform || 'translateX(0px)';
+      // parse existing translateX
+      const match = currentTransform.match(/translateX\((-?\d+(?:\.\d+)?)px\)/);
+      const base = match ? parseFloat(match[1]) : 0;
+      viewport.style.transform = `translateX(${base + deltaX}px)`;
+    }, {passive:true});
+
+    viewport.addEventListener('touchend', (e) => {
+      const t = e.changedTouches[0];
+      const deltaX = t.clientX - touchStartX;
+      const dt = Date.now() - touchStartTime;
+      // if fast swipe or significant distance, change index
+      if(Math.abs(deltaX) > SWIPE_THRESHOLD){
+        if(deltaX < 0 && currentIndex < cards.length - 1) currentIndex++;
+        if(deltaX > 0 && currentIndex > 0) currentIndex--;
+      } else {
+        // short tap — if tapped on currently centered element, trigger bow
+        // compute touched element
+        const touchTarget = document.elementFromPoint(t.clientX, t.clientY);
+        const cardEl = touchTarget && touchTarget.closest('.card');
+        if(cardEl){
+          const idx = parseInt(cardEl.dataset.index,10);
+          if(idx === currentIndex){
+            triggerBow();
+          } else {
+            currentIndex = idx;
+          }
+        }
+      }
+      layoutCarousel(true);
+    }, {passive:true});
+
+    // ===== Bow / Ribbon animation =====
+    let bowTimeout = null;
+    function triggerBow(){
+      // show ribbons and animate using CSS keyframes (bowShake)
+      ribbonLeft.style.opacity = '1';
+      ribbonRight.style.opacity = '1';
+      // add animation to bow elements
+      bowLeft.style.animation = `bowShake ${CONFIG.bowDuration}ms ${CONFIG.bowEasing}`;
+      bowRight.style.animation = `bowShake ${CONFIG.bowDuration}ms ${CONFIG.bowEasing}`;
+      // ensure visible (use transform to force GPU)
+      ribbonLeft.style.transform = 'translateZ(0)';
+      ribbonRight.style.transform = 'translateZ(0)';
+      // clear existing timeout
+      if(bowTimeout) clearTimeout(bowTimeout);
+      bowTimeout = setTimeout(() => {
+        // fade out
+        ribbonLeft.style.opacity = '0';
+        ribbonRight.style.opacity = '0';
+        bowLeft.style.animation = '';
+        bowRight.style.animation = '';
+      }, CONFIG.bowDuration + 80);
+    }
+
+    // When switching to a new phone, ensure bows stop
+    function stopBow(){
+      if(bowTimeout) clearTimeout(bowTimeout);
+      ribbonLeft.style.opacity = '0';
+      ribbonRight.style.opacity = '0';
+      bowLeft.style.animation = '';
+      bowRight.style.animation = '';
+    }
+
+    // listen for index changes (layoutCarousel calls updateAriaSelected)
+    // we already call layoutCarousel on index changes; hook into arrow events and taps to call stopBow
+    // We'll stop bow when layoutCarousel is triggered (so that switching stops it)
+    // Modify layoutCarousel to call stopBow at beginning:
+    const originalLayout = layoutCarousel;
+    layoutCarousel = function(animate=true){
+      stopBow();
+      originalLayout(animate);
+    };
+
+    // ===== Quantity slider sync =====
+    qty.min = CONFIG.sliderMin;
+    qty.max = CONFIG.sliderMax;
+    qty.step = CONFIG.sliderStep;
+    qty.value = Math.min(Math.max(qty.value, qty.min), qty.max);
+    qtyLabel.textContent = qty.value;
+
+    qty.addEventListener('input', (e) => {
+      qtyLabel.textContent = e.target.value;
+      // could sync to app state or send to server here
+    });
+
+    // ===== Lightning effect for Super button =====
+    let superLocked = false; // lock while lightning animation is running
+    let lastSuperClick = 0;
+
+    superBtn.addEventListener('click', (e) => {
+      const now = Date.now();
+      if (now - lastSuperClick < CONFIG.superDebounceMs) return; // debounce
+      lastSuperClick = now;
+      if (superLocked) return;
+      triggerLightning();
+    });
+
+    // keyboard accessibility: allow Enter/Space on Super button
+    superBtn.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter' || e.key === ' '){
+        e.preventDefault();
+        superBtn.click();
+      }
+    });
+
+    function triggerLightning(){
+      superLocked = true;
+      superBtn.setAttribute('disabled', 'true');
+      superBtn.setAttribute('aria-pressed','true');
+
+      // create a single SVG with a few bolt paths (keeps DOM small)
+      const dur = CONFIG.superAnimationDuration;
+      const svgNS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('class','bolt');
+      svg.setAttribute('width','100%');
+      svg.setAttribute('height','100%');
+      svg.setAttribute('viewBox','0 0 100 100'); // normalized coordinates
+      // bolt definitions (thin zigzag paths). We'll position them with transforms (translate/rotate)
+      const boltPaths = [
+        'M50 5 L40 35 L60 35 L42 70 L58 70 L35 95', // main zig
+        'M20 0 L12 22 L28 22 L15 46 L30 46 L6 70',   // left faint
+        'M80 0 L72 22 L88 22 L75 46 L90 46 L66 70'   // right faint
+      ];
+
+      // create group with slight blur/glow via filter? Avoid using heavy filters; use stroke-opacity & stroke-linecap
+      boltPaths.forEach((d, i) => {
+        const path = document.createElementNS(svgNS, 'path');
+        path.setAttribute('d', d);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'white');
+        path.setAttribute('stroke-width', i === 0 ? '1.2' : '0.7');
+        path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        path.setAttribute('stroke-opacity', i === 0 ? '0.9' : '0.6');
+        path.style.filter = i===0 ? 'drop-shadow(0 6px 16px rgba(255,182,213,0.45))' : 'none';
+        // each path will get its own animation-delay
+        path.style.opacity = '0';
+        path.style.transformOrigin = '50% 50%';
+        path.style.transition = `opacity ${dur * 0.25}ms ease, transform ${dur}ms ease`;
+        svg.appendChild(path);
+      });
+
+      lightOverlay.appendChild(svg);
+
+      // animate paths one by one with small offsets to create flashing bolts
+      const paths = Array.from(svg.querySelectorAll('path'));
+      paths.forEach((p, i) => {
+        const delay = i * 120;
+        // use RAF to stagger
+        setTimeout(()=> {
+          p.style.opacity = '1';
+          // slight rotation/translate to give movement (hardware-accelerated)
+          const tx = (i - 1) * 6; // -6, 0, 6
+          const ty = -6 + i*6;
+          const rot = (i - 1) * 6;
+          p.style.transform = `translate(${tx}px, ${ty}px) rotate(${rot}deg)`;
+          // fade out near end
+          setTimeout(()=> { p.style.opacity = '0'; }, dur - 160 - delay);
+        }, delay);
+      });
+
+      // small flash of background (subtle). We add a short full-screen pseudo-flash by changing overlay background briefly.
+      lightOverlay.style.background = 'radial-gradient(circle at 50% 20%, rgba(255,182,213,0.12), transparent 30%)';
+      setTimeout(()=> {
+        lightOverlay.style.background = 'transparent';
+      }, dur * 0.6);
+
+      // end cleanup
+      setTimeout(()=> {
+        // remove svg
+        try{ lightOverlay.removeChild(svg); } catch(e){}
+        superLocked = false;
+        superBtn.removeAttribute('disabled');
+        superBtn.setAttribute('aria-pressed','false');
+      }, dur + 60);
+    }
+
+    // Ensure lightning effect won't create lots of DOM nodes - we remove after animation.
+
+    // Prevent focus outline from remaining odd on mobile taps
+    document.addEventListener('touchstart', ()=> { document.body.classList.add('using-touch'); }, {passive:true});
+
+    // initial setup
+    (function init(){
+      // add data-index attributes to each card (in case of dynamic lists)
+      cards.forEach((c,i)=> c.dataset.index = i);
+      updateAriaSelected();
+      layoutCarousel(false);
+    })();
+
+    // ========== Notes for developers (where to change settings) ==========
+    // - Change visual colors at top in :root CSS variables.
+    // - Change bow animation time via CONFIG.bowDuration.
+    // - Change super (lightning) duration + debounce via CONFIG.superAnimationDuration and CONFIG.superDebounceMs.
+    // - Slider min/max/step controlled by CONFIG.sliderMin/Max/Step (and the input attributes are set at runtime).
+    //
+    // Performance considerations:
+    // - Lightning creates a single SVG per activation with just a few <path>s; it is removed immediately after.
+    // - Animations use transform & opacity to be hardware accelerated.
+    // =====================================================================
+
+  </script>
+
+  <!--
+    =========================
+    How to replace phone images (3–5 lines)
+    =========================
+    1. Place your phone images in the "assets" folder next to this index.html file.
+       Example paths used in this file:
+         assets/phone1.png
+         assets/phone2.png
+         assets/phone3.png
+    2. Keep filenames or change the src attributes of the <img> tags inside the .phone elements.
+    3. For better performance on mobile, provide optimized PNG or WebP images and keep dimensions reasonable (e.g., 800×1600 max).
+    4. The <img> tags use loading="lazy" — keep this attribute for deferred loading.
+
+    =========================
+    Customizable properties (short list)
+    =========================
+    • Colors: edit CSS :root variables (--bg, --card, --accent, --accent-light, --text).
+    • Animation speeds: CONFIG.bowDuration and CONFIG.superAnimationDuration in the JS.
+    • Slider min/max/step: CONFIG.sliderMin / CONFIG.sliderMax / CONFIG.sliderStep.
+    • Selected scale: change --selected-scale in CSS.
+    • To add/remove phones: duplicate or remove the .card blocks in the HTML (keep data-index values consistent or reload page).
+  -->
+</body>
+</html>
